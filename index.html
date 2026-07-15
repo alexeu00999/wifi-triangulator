@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFi Triangulator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f1f5f9;--surface:#fff;--border:#e2e8f0;--text:#0f172a;--dim:#64748b;
+  --primary:#2563eb;--primary-bg:#dbeafe;--green:#059669;--red:#dc2626;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono","Fira Code",ui-monospace,monospace;
+}
+html,body{height:100%;overflow:hidden;font-family:var(--font);color:var(--text);background:var(--bg)}
+#app{display:grid;grid-template-columns:320px 1fr;grid-template-rows:auto 1fr;height:100vh;min-height:0}
+header{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--border);z-index:10;flex-wrap:wrap}
+header h1{font-size:16px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+header h1 span{color:var(--primary);font-weight:800}
+.mode-group{display:flex;gap:2px;background:var(--bg);border-radius:8px;padding:2px}
+.mode-btn{padding:6px 14px;border:none;background:none;border-radius:6px;font-size:13px;cursor:pointer;font-family:var(--font);color:var(--dim);transition:.15s}
+.mode-btn:hover{color:var(--text)}
+.mode-btn.active{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.spacer{flex:1}
+.btn{padding:7px 16px;border:none;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);transition:.15s}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:#1d4ed8}
+.btn-outline{background:none;border:1.5px solid var(--border);color:var(--dim)}
+.btn-outline:hover{border-color:var(--primary);color:var(--primary)}
+.btn-green{background:var(--green);color:#fff}
+.btn-green:hover{background:#047857}
+.btn-sm{padding:4px 10px;font-size:12px}
+aside{background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:16px;min-height:0}
+.section-title{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:700;margin-bottom:8px}
+.param-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
+.param-row label{flex:1;color:var(--dim)}
+.param-row input[type=number]{width:64px;padding:4px 6px;border:1.5px solid var(--border);border-radius:5px;font-family:var(--mono);font-size:12px;text-align:center}
+.param-row input[type=number]:focus{outline:none;border-color:var(--primary)}
+.point-list{display:flex;flex-direction:column;gap:4px}
+.point-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--bg);cursor:pointer;transition:.15s;font-size:13px}
+.point-item:hover{background:var(--primary-bg)}
+.point-num{width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.point-info{flex:1;min-width:0}
+.point-info small{color:var(--dim);font-size:11px}
+.point-actions{display:flex;gap:4px}
+.icon-btn{width:24px;height:24px;border:none;background:none;border-radius:5px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:14px}
+.icon-btn:hover{background:var(--border);color:var(--text)}
+.icon-btn.del:hover{color:var(--red);background:#fee2e2}
+.router-list{display:flex;flex-direction:column;gap:6px}
+.router-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:8px;background:var(--bg);font-size:13px;cursor:pointer;transition:.15s}
+.router-item:hover{background:var(--primary-bg)}
+.router-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;margin-top:3px}
+.router-info{flex:1;min-width:0}
+.router-info .ssid{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.router-info small{color:var(--dim);font-size:11px}
+.router-meta{display:flex;gap:3px;margin-top:3px;flex-wrap:wrap}
+.router-tag{font-size:9px;padding:1px 5px;border-radius:3px;background:var(--border);color:var(--dim);font-family:var(--mono);white-space:nowrap}
+.router-right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0}
+.score-pill{font-size:11px;font-weight:800;padding:2px 7px;border-radius:5px;font-family:var(--mono);color:#fff;min-width:32px;text-align:center}
+.score-hot{background:#dc2626}
+.score-warm{background:#f59e0b}
+.score-cool{background:#94a3b8}
+.conf-badge{font-size:9px;padding:1px 5px;border-radius:3px;font-weight:600;text-transform:uppercase}
+.conf-high{background:#d1fae5;color:#065f46}
+.conf-med{background:#fef3c7;color:#92400e}
+.conf-low{background:#fee2e2;color:#991b1b}
+.empty-state{text-align:center;padding:24px 12px;color:var(--dim);font-size:13px;line-height:1.5}
+main{position:relative;overflow:hidden;background:#f8fafc}
+canvas{display:block;cursor:crosshair}
+main.mode-wall canvas{cursor:cell}
+main.mode-pan canvas{cursor:grab}
+main.mode-pan canvas:active{cursor:grabbing}
+.hint{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:6px 14px;border-radius:20px;font-size:12px;pointer-events:none;opacity:.85;white-space:nowrap}
+.modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.4);backdrop-filter:blur(4px);z-index:100;display:none;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.15);width:580px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden}
+.modal-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-header h3{font-size:15px;font-weight:700}
+.modal-body{padding:16px 20px;overflow-y:auto;flex:1}
+.modal-footer{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+.net-table{width:100%;border-collapse:collapse;margin-bottom:12px}
+.net-table th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--border)}
+.net-table td{padding:4px 6px;vertical-align:middle}
+.net-table input{width:100%;padding:4px 6px;border:1.5px solid var(--border);border-radius:5px;font-size:12px;font-family:var(--font)}
+.net-table input:focus{outline:none;border-color:var(--primary)}
+.signal-pick{display:flex;align-items:center;gap:6px}
+.bar-btns{display:flex;align-items:flex-end;gap:2px;height:24px;cursor:pointer;padding:2px 4px;border-radius:5px;border:1.5px solid var(--border);background:var(--bg);transition:.15s}
+.bar-btns:hover{border-color:#94a3b8}
+.bbar{width:7px;border-radius:1.5px;background:#d1d5db;transition:.12s}
+.bbar:nth-child(1){height:4px}
+.bbar:nth-child(2){height:8px}
+.bbar:nth-child(3){height:13px}
+.bbar:nth-child(4){height:18px}
+.bbar:nth-child(5){height:22px}
+.bbar.on-5{background:#16a34a}
+.bbar.on-4{background:#65a30d}
+.bbar.on-3{background:#ca8a04}
+.bbar.on-2{background:#ea580c}
+.bbar.on-1{background:#dc2626}
+.db-edit{width:52px;padding:2px 4px;border:1.5px solid var(--border);border-radius:4px;font-family:var(--mono);font-size:10px;text-align:center;color:var(--dim);background:var(--bg)}
+.db-edit:focus{outline:none;border-color:var(--primary);color:var(--text)}
+.net-del{color:var(--dim);cursor:pointer;font-size:14px;padding:2px}
+.net-del:hover{color:var(--red)}
+.add-row-btn{font-size:12px;color:var(--primary);cursor:pointer;border:none;background:none;font-family:var(--font);font-weight:600;padding:4px 0}
+.add-row-btn:hover{text-decoration:underline}
+.paste-toggle{font-size:12px;color:var(--dim);cursor:pointer;border:none;background:none;font-family:var(--font);margin-top:8px}
+.paste-toggle:hover{color:var(--primary)}
+.paste-area{display:none;margin-top:8px}
+.paste-area.open{display:block}
+.paste-area textarea{width:100%;height:100px;padding:8px;border:1.5px solid var(--border);border-radius:7px;font-family:var(--mono);font-size:11px;resize:vertical}
+.paste-area textarea:focus{outline:none;border-color:var(--primary)}
+.paste-area small{display:block;margin-top:4px;color:var(--dim);font-size:11px;line-height:1.4}
+.floorplan-upload{margin-top:4px}
+.floorplan-upload label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);cursor:pointer;padding:6px 10px;border:1.5px dashed var(--border);border-radius:7px;transition:.15s}
+.floorplan-upload label:hover{border-color:var(--primary);color:var(--primary)}
+.floorplan-upload input{display:none}
+.opacity-slider{margin-top:6px;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
+.opacity-slider input{flex:1;accent-color:var(--primary)}
+@media print{
+  #app{display:block;height:auto}
+  header{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  aside{display:none}
+  main{overflow:visible}
+  canvas{width:100%!important;height:auto!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><span>◉</span> WiFi Triangulator</h1>
+    <div class="mode-group">
+      <button class="mode-btn active" data-mode="measure" title="Добавить точку замера">📍 Замер</button>
+      <button class="mode-btn" data-mode="wall" title="Нарисовать стены">▬ Стены</button>
+      <button class="mode-btn" data-mode="pan" title="Перемещение по карте">✋ Двигать</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn btn-green" id="calcBtn" title="Вычислить позиции роутеров">▶ Вычислить</button>
+    <button class="btn btn-outline btn-sm" id="exportBtn" title="Сохранить проект">💾 Сохранить</button>
+    <button class="btn btn-outline btn-sm" id="importBtn" title="Загрузить проект">📂 Загрузить</button>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+  </header>
+  <aside>
+    <div>
+      <div class="section-title">Размеры помещения</div>
+      <div class="param-row"><label>Ширина (м)</label><input type="number" id="gridW" value="14" min="2" max="200" step="1"></div>
+      <div class="param-row"><label>Высота (м)</label><input type="number" id="gridH" value="10" min="2" max="200" step="1"></div>
+    </div>
+    <div>
+      <div class="section-title">План помещения</div>
+      <div class="floorplan-upload">
+        <label><span>🖼</span> Загрузить план (опц.)<input type="file" id="floorplanFile" accept="image/*"></label>
+      </div>
+      <div class="opacity-slider" id="opacityControl" style="display:none">
+        <span>Прозрачность</span>
+        <input type="range" id="fpOpacity" min="0.1" max="1" step="0.05" value="0.35">
+      </div>
+    </div>
+    <div>
+      <div class="section-title">Параметры модели</div>
+      <div class="param-row"><label>Path Loss (n)</label><input type="number" id="paramN" value="3.0" min="1.5" max="6" step="0.1"></div>
+      <div class="param-row"><label>RSSI ref (dBm)</label><input type="number" id="paramRef" value="-35" min="-50" max="-20" step="1"></div>
+    </div>
+    <div>
+      <div class="section-title">Точки замера <span id="pointCount">(0)</span></div>
+      <div class="point-list" id="pointList">
+        <div class="empty-state">Кликните на сетку в режиме «Замер»</div>
+      </div>
+    </div>
+    <div>
+      <div class="section-title">Найденные роутеры <span id="routerCount">(0)</span></div>
+      <div class="router-list" id="routerList">
+        <div class="empty-state">Добавьте ≥2 точек и нажмите «Вычислить»</div>
+      </div>
+    </div>
+  </aside>
+  <main id="canvasWrap">
+    <canvas id="canvas"></canvas>
+    <div class="hint" id="hint">Кликните на сетку, чтобы поставить точку замера</div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle">Точка замера #1</h3>
+      <button class="icon-btn" id="modalClose" style="font-size:18px">✕</button>
+    </div>
+    <div class="modal-body">
+      <table class="net-table">
+        <thead><tr><th>SSID</th><th>MAC (опц.)</th><th style="text-align:center">Сигнал</th><th></th></tr></thead>
+        <tbody id="netRows"></tbody>
+      </table>
+      <button class="add-row-btn" id="addNetRow">+ Добавить сеть</button>
+      <button class="paste-toggle" id="pasteToggle">📋 Вставить из буфера обмена</button>
+      <div class="paste-area" id="pasteArea">
+        <textarea id="pasteInput" placeholder="Вставьте CSV из WiFi Explorer или таблицу Keenetic"></textarea>
+        <small>Форматы: <b>WiFi Explorer CSV</b> (сигнал % → dBm), <b>таблица Keenetic</b>, TSV, <b>SSID dBm</b></small>
+        <button class="btn btn-sm btn-primary" id="parseBtn" style="margin-top:6px">Распарсить</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" id="modalCancel">Отмена</button>
+      <button class="btn btn-primary" id="modalSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = [
+  '#ef4444','#3b82f6','#22c55e','#f59e0b','#8b5cf6',
+  '#ec4899','#14b8a6','#f97316','#06b6d4','#6366f1',
+  '#84cc16','#e11d48','#0891b2','#a855f7','#d97706',
+  '#4f46e5','#16a34a','#be123c','#0284c7','#c026d3'
+];
+const DB_LEVELS = [-85, -75, -65, -55, -40];
+
+const S = {
+  gridW: 14, gridH: 10,
+  zoom: 50, panX: 40, panY: 40,
+  mode: 'measure',
+  points: [],
+  routers: [],
+  walls: [],
+  floorplan: null,
+  fpOpacity: 0.35,
+  paramN: 3.0, paramRef: -35,
+  wallStart: null, wallEnd: null,
+  colorMap: {}, nextColor: 0,
+  editingPoint: null,
+  isPanning: false, lastMouse: null,
+};
+
+const $ = id => document.getElementById(id);
+const canvas = $('canvas');
+const ctx = canvas.getContext('2d');
+const wrap = $('canvasWrap');
+const fontStack = () => getComputedStyle(document.body).fontFamily;
+
+function resize() { canvas.width = wrap.clientWidth; canvas.height = wrap.clientHeight; render(); }
+window.addEventListener('resize', resize);
+
+function w2s(wx, wy) { return { x: wx * S.zoom + S.panX, y: wy * S.zoom + S.panY }; }
+function s2w(sx, sy) { return { x: (sx - S.panX) / S.zoom, y: (sy - S.panY) / S.zoom }; }
+
+function getColor(key) {
+  if (!S.colorMap[key]) { S.colorMap[key] = COLORS[S.nextColor % COLORS.length]; S.nextColor++; }
+  return S.colorMap[key];
+}
+
+function esc(s) { return (s||'').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+function signalBars(rssi) {
+  if (rssi >= -45) return 5; if (rssi >= -55) return 4;
+  if (rssi >= -65) return 3; if (rssi >= -75) return 2; return 1;
+}
+
+// ============ RENDER ============
+function render() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#fafbfc'; ctx.fillRect(0, 0, W, H);
+
+  if (S.floorplan) {
+    const tl = w2s(0, 0), br = w2s(S.gridW, S.gridH);
+    ctx.globalAlpha = S.fpOpacity;
+    ctx.drawImage(S.floorplan, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+    ctx.globalAlpha = 1;
+  }
+
+  // Grid
+  for (let x = 0; x <= S.gridW; x++) {
+    const p = w2s(x, 0), p2 = w2s(x, S.gridH);
+    ctx.strokeStyle = x % 5 === 0 ? '#cbd5e1' : '#e8edf2';
+    ctx.lineWidth = x % 5 === 0 ? 1.5 : 0.5;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  }
+  for (let y = 0; y <= S.gridH; y++) {
+    const p = w2s(0, y), p2 = w2s(S.gridW, y);
+    ctx.strokeStyle = y % 5 === 0 ? '#cbd5e1' : '#e8edf2';
+    ctx.lineWidth = y % 5 === 0 ? 1.5 : 0.5;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  }
+
+  ctx.fillStyle = '#94a3b8'; ctx.font = '10px ' + fontStack(); ctx.textAlign = 'center';
+  const xStep = S.gridW > 30 ? 5 : 1;
+  for (let x = 0; x <= S.gridW; x += xStep) { const p = w2s(x, 0); ctx.fillText(x + 'м', p.x, p.y - 6); }
+  ctx.textAlign = 'right';
+  const yStep = S.gridH > 30 ? 5 : 1;
+  for (let y = 0; y <= S.gridH; y += yStep) { const p = w2s(0, y); ctx.fillText(y + 'м', p.x - 6, p.y + 3); }
+
+  const tl = w2s(0, 0), br = w2s(S.gridW, S.gridH);
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+  ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+
+  // Walls
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (const w of S.walls) {
+    const a = w2s(w.x1, w.y1), b = w2s(w.x2, w.y2);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  if (S.wallStart && S.wallEnd) {
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    const a = w2s(S.wallStart.x, S.wallStart.y), b = w2s(S.wallEnd.x, S.wallEnd.y);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Router confidence circles
+  for (const r of S.routers) {
+    const p = w2s(r.x, r.y);
+    const radius = (r.confidence === 'high' ? 1 : r.confidence === 'med' ? 2 : 3.5) * S.zoom;
+    ctx.beginPath(); ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = r.color + '15'; ctx.fill();
+    ctx.strokeStyle = r.color + '40'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
+  // Connection lines
+  if (S.routers.length > 0) {
+    ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    for (const r of S.routers) {
+      const rp = w2s(r.x, r.y);
+      for (const pt of S.points) {
+        if (pt.networks.find(n => (n.bssid || n.ssid) === r.key)) {
+          const pp = w2s(pt.x, pt.y);
+          ctx.strokeStyle = r.color + '30';
+          ctx.beginPath(); ctx.moveTo(pp.x, pp.y); ctx.lineTo(rp.x, rp.y); ctx.stroke();
+        }
+      }
+    }
+    ctx.setLineDash([]);
+  }
+
+  // Measurement points
+  for (let i = 0; i < S.points.length; i++) {
+    const pt = S.points[i], p = w2s(pt.x, pt.y);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
+    ctx.fillStyle = '#2563eb'; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px ' + fontStack();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(i + 1, p.x, p.y);
+    if (pt.networks.length > 0) {
+      ctx.font = '10px ' + fontStack(); ctx.fillStyle = '#64748b'; ctx.textBaseline = 'top';
+      ctx.fillText(pt.networks.length + ' сетей', p.x, p.y + 18);
+    }
+  }
+
+  // Routers with score
+  for (const r of S.routers) {
+    const p = w2s(r.x, r.y);
+    drawWifiIcon(p.x, p.y, r.color);
+
+    const label = r.ssid || r.key;
+    const secLabel = r.security ? shortSec(r.security) : '';
+    const scoreLabel = r.score !== undefined ? r.score.toString() : '';
+
+    ctx.font = 'bold 11px ' + fontStack(); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const tw = ctx.measureText(label).width;
+    const totalW = tw + (scoreLabel ? 30 : 0) + 8;
+
+    // Background
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(p.x - totalW / 2, p.y + 16, totalW, secLabel ? 30 : 16);
+
+    // SSID
+    ctx.fillStyle = r.color;
+    ctx.fillText(label, p.x - (scoreLabel ? 12 : 0), p.y + 18);
+
+    // Score pill on map
+    if (scoreLabel) {
+      const pillX = p.x + tw / 2 + 4;
+      const pillColor = r.score >= 50 ? '#dc2626' : r.score >= 25 ? '#f59e0b' : '#94a3b8';
+      ctx.fillStyle = pillColor;
+      roundRect(ctx, pillX - 2, p.y + 17, 24, 13, 3);
+      ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 9px ' + fontStack();
+      ctx.fillText(scoreLabel, pillX + 10, p.y + 18);
+    }
+
+    // Security label
+    if (secLabel) {
+      ctx.font = '9px ' + fontStack(); ctx.fillStyle = '#64748b';
+      ctx.fillText(secLabel, p.x, p.y + 34);
+    }
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+
+function drawWifiIcon(cx, cy, color) {
+  ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  for (let i = 1; i <= 3; i++) {
+    ctx.beginPath(); ctx.arc(cx, cy, i * 6, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+}
+
+function shortSec(s) {
+  if (!s) return '';
+  if (/wpa3/i.test(s) && /wpa2/i.test(s)) return 'WPA2/3';
+  if (/wpa3/i.test(s)) return 'WPA3';
+  if (/wpa2/i.test(s) && /wpa(?!2)/i.test(s)) return 'WPA/2';
+  if (/wpa2/i.test(s)) return 'WPA2';
+  if (/wpa/i.test(s)) return 'WPA';
+  if (/wep/i.test(s)) return 'WEP';
+  if (/open|unsecured/i.test(s)) return 'OPEN';
+  return s.slice(0, 8);
+}
+
+// ============ NET ROW ============
+function setRowSignal(tr, dbm) {
+  dbm = Math.max(-100, Math.min(-10, dbm));
+  const level = signalBars(dbm);
+  tr.querySelectorAll('.bbar').forEach((b, i) => {
+    b.className = 'bbar' + (i < level ? ` on-${level}` : '');
+  });
+  tr.querySelector('.rssi-input').value = dbm;
+  tr.querySelector('.db-edit').value = dbm;
+}
+
+function createNetRow(ssid = '', bssid = '', rssi = -65, security = '', band = '') {
+  const tr = document.createElement('tr');
+  const level = signalBars(rssi);
+  tr.innerHTML = `
+    <td><input type="text" value="${esc(ssid)}" placeholder="SSID" class="ssid-in"></td>
+    <td><input type="text" value="${esc(bssid)}" placeholder="AA:BB:CC:..." class="mac-in" style="font-family:var(--mono);font-size:11px"></td>
+    <td>
+      <div class="signal-pick">
+        <div class="bar-btns" title="Уровень сигнала">
+          ${[1,2,3,4,5].map(i => `<div class="bbar${i <= level ? ` on-${level}` : ''}" data-level="${i}"></div>`).join('')}
+        </div>
+        <input type="number" class="db-edit" value="${rssi}" min="-100" max="-10" step="1" title="dBm">
+        <input type="hidden" class="rssi-input" value="${rssi}">
+        <input type="hidden" class="sec-input" value="${esc(security)}">
+        <input type="hidden" class="band-input" value="${esc(band)}">
+      </div>
+    </td>
+    <td><span class="net-del" title="Удалить">✕</span></td>
+  `;
+  tr.querySelector('.net-del').onclick = () => tr.remove();
+  tr.querySelector('.bar-btns').addEventListener('click', (e) => {
+    const bbar = e.target.closest('.bbar');
+    if (bbar) setRowSignal(tr, DB_LEVELS[parseInt(bbar.dataset.level) - 1]);
+  });
+  tr.querySelector('.db-edit').addEventListener('change', (e) => {
+    setRowSignal(tr, parseInt(e.target.value) || -65);
+  });
+  return tr;
+}
+
+// ============ MODE ============
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    S.mode = btn.dataset.mode;
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    wrap.className = 'mode-' + S.mode;
+    updateHint();
+  });
+});
+
+function updateHint() {
+  const h = { measure: 'Кликните на сетку для точки замера', wall: 'Два клика = стена (ПКМ — отменить)', pan: 'Перетаскивайте / колесо для масштаба' };
+  $('hint').textContent = h[S.mode] || '';
+}
+
+// ============ CANVAS EVENTS ============
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+
+  if (S.mode === 'pan' || e.button === 1) {
+    S.isPanning = true; S.lastMouse = { x: e.clientX, y: e.clientY };
+    e.preventDefault(); return;
+  }
+  if (e.button === 2 && S.mode === 'wall') { S.wallStart = null; S.wallEnd = null; render(); return; }
+
+  if (S.mode === 'measure' && e.button === 0) {
+    const w = s2w(sx, sy);
+    if (w.x >= -2 && w.x <= S.gridW + 2 && w.y >= -2 && w.y <= S.gridH + 2) {
+      const hit = hitTestPoint(sx, sy);
+      if (hit !== null) { openModal(hit); }
+      else {
+        const pt = { id: Date.now(), x: Math.round(w.x * 4) / 4, y: Math.round(w.y * 4) / 4, networks: [] };
+        S.points.push(pt); updatePointList(); render(); openModal(S.points.length - 1);
+      }
+    }
+  }
+
+  if (S.mode === 'wall' && e.button === 0) {
+    const w = s2w(sx, sy);
+    const snap = { x: Math.round(w.x * 2) / 2, y: Math.round(w.y * 2) / 2 };
+    if (!S.wallStart) { S.wallStart = snap; }
+    else { S.walls.push({ x1: S.wallStart.x, y1: S.wallStart.y, x2: snap.x, y2: snap.y }); S.wallStart = snap; S.wallEnd = null; render(); }
+  }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  if (S.isPanning) {
+    S.panX += e.clientX - S.lastMouse.x; S.panY += e.clientY - S.lastMouse.y;
+    S.lastMouse = { x: e.clientX, y: e.clientY }; render(); return;
+  }
+  if (S.mode === 'wall' && S.wallStart) {
+    const rect = canvas.getBoundingClientRect();
+    const w = s2w(e.clientX - rect.left, e.clientY - rect.top);
+    S.wallEnd = { x: Math.round(w.x * 2) / 2, y: Math.round(w.y * 2) / 2 }; render();
+  }
+});
+canvas.addEventListener('mouseup', () => { S.isPanning = false; S.lastMouse = null; });
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const wBefore = s2w(mx, my);
+  S.zoom = Math.max(5, Math.min(200, S.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+  const wAfter = w2s(wBefore.x, wBefore.y);
+  S.panX += mx - wAfter.x; S.panY += my - wAfter.y; render();
+}, { passive: false });
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function hitTestPoint(sx, sy) {
+  for (let i = 0; i < S.points.length; i++) {
+    const p = w2s(S.points[i].x, S.points[i].y);
+    if (Math.hypot(sx - p.x, sy - p.y) < 18) return i;
+  }
+  return null;
+}
+
+// ============ MODAL ============
+function openModal(index) {
+  S.editingPoint = index;
+  const pt = S.points[index];
+  $('modalTitle').textContent = `Точка замера #${index + 1} — (${pt.x.toFixed(1)}м, ${pt.y.toFixed(1)}м)`;
+  const tbody = $('netRows');
+  tbody.innerHTML = '';
+  if (pt.networks.length === 0) {
+    for (let i = 0; i < 3; i++) tbody.appendChild(createNetRow());
+  } else {
+    for (const n of pt.networks) tbody.appendChild(createNetRow(n.ssid, n.bssid, n.rssi, n.security || '', n.band || ''));
+  }
+  $('pasteArea').classList.remove('open');
+  $('modalOverlay').classList.add('open');
+}
+
+$('modalClose').onclick = () => $('modalOverlay').classList.remove('open');
+$('modalCancel').onclick = () => {
+  const pt = S.points[S.editingPoint];
+  if (pt && pt.networks.length === 0) { S.points.splice(S.editingPoint, 1); updatePointList(); render(); }
+  $('modalOverlay').classList.remove('open');
+};
+
+$('modalSave').onclick = () => {
+  const nets = [];
+  $('netRows').querySelectorAll('tr').forEach(tr => {
+    const ssid = tr.querySelector('.ssid-in').value.trim();
+    const bssid = tr.querySelector('.mac-in').value.trim();
+    const rssi = parseInt(tr.querySelector('.rssi-input').value) || -65;
+    const security = tr.querySelector('.sec-input')?.value || '';
+    const band = tr.querySelector('.band-input')?.value || '';
+    if (ssid || bssid) nets.push({ ssid, bssid, rssi, security, band });
+  });
+  S.points[S.editingPoint].networks = nets;
+  updatePointList(); render();
+  $('modalOverlay').classList.remove('open');
+};
+
+$('addNetRow').onclick = () => $('netRows').appendChild(createNetRow());
+$('pasteToggle').onclick = () => $('pasteArea').classList.toggle('open');
+
+$('parseBtn').onclick = () => {
+  const text = $('pasteInput').value.trim();
+  if (!text) return;
+  const parsed = parseClipboard(text);
+  if (parsed.length) {
+    const tbody = $('netRows');
+    tbody.querySelectorAll('tr').forEach(tr => {
+      if (!tr.querySelector('.ssid-in').value.trim() && !tr.querySelector('.mac-in').value.trim()) tr.remove();
+    });
+    for (const n of parsed) tbody.appendChild(createNetRow(n.ssid, n.bssid, n.rssi, n.security || '', n.band || ''));
+    $('pasteInput').value = '';
+    $('pasteArea').classList.remove('open');
+  }
+};
+
+// ============ PARSER ============
+function parseClipboard(text) {
+  const lines = text.split('\n').map(l => l.trimEnd());
+  const results = [];
+  const macRe = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i;
+
+  // WiFi Explorer CSV: BSSID,Network Name,Vendor,Annotations,Signal(%),Channel,ChWidth,Band,Mode,Gen,Security,...
+  const hasHeader = lines.length > 1 && /^BSSID[,\t]Network Name/i.test(lines[0]);
+  const fd = hasHeader ? 1 : 0;
+  if (lines.length > fd) {
+    const probe = lines[fd].split(',');
+    if (probe.length >= 5 && macRe.test(probe[0].trim())) {
+      for (let i = fd; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        const p = line.split(',');
+        if (p.length < 5) continue;
+        const bssid = p[0].trim();
+        if (!macRe.test(bssid)) continue;
+        let ssid = p[1].trim().replace(/[⁣​‌‍﻿]/g, '');
+        if (/hidden network/i.test(ssid)) ssid = '(hidden)';
+        const sigPct = parseInt(p[4].trim());
+        if (isNaN(sigPct)) continue;
+        const rssi = Math.round(sigPct / 2 - 100);
+        const band = p[7]?.trim() || '';
+        const security = p[10]?.trim() || '';
+        results.push({ ssid, bssid, rssi, security, band });
+      }
+      if (results.length > 0) return results;
+    }
+  }
+
+  // Keenetic pipe table: | SSID | Security | Signal | Mode | Channel | MAC |
+  const pipeRe = /^\|\s*([^|]*?)\s*\|\s*((?:WPA[^|]*|WEP|Unsecured|OWE)[^|]*)\s*\|[^|]*\|[^|]*\|[^|]*\|\s*([0-9a-f]{2}(?::[0-9a-f]{2}){5})\s*\|/i;
+  let pipeCount = 0;
+  for (const line of lines) {
+    if (line.includes('---') || /Host|SSID/i.test(line)) continue;
+    const m = line.match(pipeRe);
+    if (m) {
+      const ssid = m[1].trim(), security = m[2].trim(), bssid = m[3].trim();
+      if (bssid) { results.push({ ssid, bssid, rssi: -65, security, band: '' }); pipeCount++; }
+    }
+  }
+  if (pipeCount > 0) return results;
+
+  // airport -s
+  const airportRe = /^\s*(.+?)\s+([0-9a-f]{2}(?::[0-9a-f]{2}){5})\s+(-\d+)\s+/i;
+  for (const line of lines) {
+    const m = line.match(airportRe);
+    if (m) results.push({ ssid: m[1].trim(), bssid: m[2], rssi: parseInt(m[3]), security: '', band: '' });
+  }
+  if (results.length > 0) return results;
+
+  // TSV
+  for (const line of lines) {
+    if (!line.trim() || /^#|^SSID|^Host/i.test(line)) continue;
+    const parts = line.split('\t').map(s => s.trim());
+    if (parts.length >= 3) { const r = parseInt(parts[2]); if (!isNaN(r) && r < 0) { results.push({ ssid: parts[0], bssid: parts[1], rssi: r, security: '', band: '' }); continue; } }
+    if (parts.length >= 2) { const r = parseInt(parts[parts.length - 1]); if (!isNaN(r) && r < 0) results.push({ ssid: parts[0], bssid: '', rssi: r, security: '', band: '' }); }
+  }
+  if (results.length > 0) return results;
+
+  // Simple: SSID -dBm
+  for (const line of lines) {
+    const m = line.match(/^(.+?)\s+(-\d+)\s*$/);
+    if (m) results.push({ ssid: m[1].trim(), bssid: '', rssi: parseInt(m[2]), security: '', band: '' });
+  }
+  return results;
+}
+
+// ============ SIDEBAR POINTS ============
+function updatePointList() {
+  const list = $('pointList');
+  $('pointCount').textContent = `(${S.points.length})`;
+  if (S.points.length === 0) { list.innerHTML = '<div class="empty-state">Кликните на сетку в режиме «Замер»</div>'; return; }
+  list.innerHTML = '';
+  S.points.forEach((pt, i) => {
+    const div = document.createElement('div');
+    div.className = 'point-item';
+    div.innerHTML = `
+      <div class="point-num">${i + 1}</div>
+      <div class="point-info">(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)}) м<br><small>${pt.networks.length} сетей</small></div>
+      <div class="point-actions">
+        <button class="icon-btn edit-btn" title="Редактировать">✎</button>
+        <button class="icon-btn del" title="Удалить">✕</button>
+      </div>`;
+    div.querySelector('.edit-btn').onclick = (e) => { e.stopPropagation(); openModal(i); };
+    div.querySelector('.del').onclick = (e) => { e.stopPropagation(); S.points.splice(i, 1); updatePointList(); render(); };
+    div.addEventListener('click', () => {
+      const p = w2s(pt.x, pt.y);
+      S.panX += canvas.width / 2 - p.x; S.panY += canvas.height / 2 - p.y; render();
+    });
+    list.appendChild(div);
+  });
+}
+
+// ============ TRILATERATION ============
+function rssiToDist(rssi) { return Math.pow(10, (S.paramRef - rssi) / (10 * S.paramN)); }
+
+function trilaterate(measures) {
+  if (measures.length === 0) return null;
+  const pts = measures.map(m => ({ x: m.x, y: m.y, d: rssiToDist(m.rssi) }));
+  let tw = 0, wx = 0, wy = 0;
+  for (const p of pts) { const w = 1 / (p.d * p.d + 0.01); wx += p.x * w; wy += p.y * w; tw += w; }
+  let x = wx / tw, y = wy / tw;
+  if (pts.length < 2) return { x, y };
+  let lr = 0.05;
+  for (let it = 0; it < 2000; it++) {
+    let gx = 0, gy = 0;
+    for (const p of pts) {
+      const dx = x - p.x, dy = y - p.y, dist = Math.sqrt(dx * dx + dy * dy) || 0.001;
+      gx += (dist - p.d) * dx / dist; gy += (dist - p.d) * dy / dist;
+    }
+    x -= lr * gx; y -= lr * gy;
+    if (it > 500) lr *= 0.9995;
+  }
+  return { x, y };
+}
+
+function computeConfidence(est, measures) {
+  if (measures.length < 2) return 'low';
+  let totalErr = 0;
+  for (const m of measures) {
+    const actual = Math.hypot(est.x - m.x, est.y - m.y);
+    totalErr += Math.abs(actual - rssiToDist(m.rssi)) / rssiToDist(m.rssi);
+  }
+  const avg = totalErr / measures.length;
+  if (avg < 0.3 && measures.length >= 3) return 'high';
+  if (avg < 0.6) return 'med';
+  return 'low';
+}
+
+// ============ PENTEST SCORE ============
+function calcPentestScore(avgRSSI, security) {
+  const sig = Math.max(0, Math.min(100, ((avgRSSI + 100) / 60) * 100));
+  let secMul = 0.6;
+  if (!security || /open|unsecured/i.test(security)) secMul = 1.0;
+  else if (/wep/i.test(security)) secMul = 0.95;
+  else if (/wpa3/i.test(security) && !/wpa2/i.test(security)) secMul = 0.15;
+  else if (/wpa2.*wpa3|wpa3.*wpa2|SAE/i.test(security)) secMul = 0.4;
+  else if (/wpa2/i.test(security) && /wpa[^2]/i.test(security)) secMul = 0.7;
+  else if (/wpa2/i.test(security)) secMul = 0.6;
+  else if (/wpa/i.test(security)) secMul = 0.8;
+  return Math.round(Math.max(0, Math.min(100, sig * secMul)));
+}
+
+// ============ CALCULATE ============
+$('calcBtn').onclick = () => {
+  const groups = {};
+  for (const pt of S.points) {
+    for (const net of pt.networks) {
+      const key = net.bssid || net.ssid;
+      if (!key) continue;
+      if (!groups[key]) groups[key] = { ssid: net.ssid, measures: [], security: '', band: '' };
+      if (net.ssid && !groups[key].ssid) groups[key].ssid = net.ssid;
+      if (net.security) groups[key].security = net.security;
+      if (net.band) groups[key].band = net.band;
+      groups[key].measures.push({ x: pt.x, y: pt.y, rssi: net.rssi });
+    }
+  }
+
+  S.routers = [];
+  for (const [key, grp] of Object.entries(groups)) {
+    if (grp.measures.length < 2) continue;
+    const est = trilaterate(grp.measures);
+    if (!est) continue;
+    const conf = computeConfidence(est, grp.measures);
+    const avgRSSI = grp.measures.reduce((s, m) => s + m.rssi, 0) / grp.measures.length;
+    const gridCx = S.gridW / 2, gridCy = S.gridH / 2;
+    const distFromCenter = Math.hypot(est.x - gridCx, est.y - gridCy);
+    const score = calcPentestScore(avgRSSI, grp.security);
+
+    S.routers.push({
+      key, ssid: grp.ssid || key,
+      x: est.x, y: est.y,
+      confidence: conf, color: getColor(key),
+      measureCount: grp.measures.length,
+      security: grp.security, band: grp.band,
+      avgRSSI: Math.round(avgRSSI),
+      distFromCenter: Math.round(distFromCenter * 10) / 10,
+      score
+    });
+  }
+
+  S.routers.sort((a, b) => b.score - a.score);
+  updateRouterList(); render();
+};
+
+// ============ ROUTER LIST ============
+function updateRouterList() {
+  const list = $('routerList');
+  $('routerCount').textContent = `(${S.routers.length})`;
+  if (S.routers.length === 0) {
+    list.innerHTML = '<div class="empty-state">Нужно ≥2 точек замера на сеть</div>'; return;
+  }
+  list.innerHTML = '';
+  for (const r of S.routers) {
+    const div = document.createElement('div');
+    div.className = 'router-item';
+    const confCls = r.confidence === 'high' ? 'conf-high' : r.confidence === 'med' ? 'conf-med' : 'conf-low';
+    const confLabel = r.confidence === 'high' ? 'Точно' : r.confidence === 'med' ? 'Средне' : 'Грубо';
+    const scoreCls = r.score >= 50 ? 'score-hot' : r.score >= 25 ? 'score-warm' : 'score-cool';
+    const sec = shortSec(r.security);
+
+    div.innerHTML = `
+      <div class="router-dot" style="background:${r.color}"></div>
+      <div class="router-info">
+        <div class="ssid">${esc(r.ssid)}</div>
+        <small>${r.avgRSSI} dBm · ~${r.distFromCenter}м · ${r.measureCount} зам.</small>
+        <div class="router-meta">
+          ${sec ? `<span class="router-tag">${sec}</span>` : ''}
+          ${r.band ? `<span class="router-tag">${r.band}</span>` : ''}
+          <span class="conf-badge ${confCls}">${confLabel}</span>
+        </div>
+      </div>
+      <div class="router-right">
+        <div class="score-pill ${scoreCls}" title="Pentest score">${r.score}</div>
+      </div>`;
+    div.addEventListener('click', () => {
+      const p = w2s(r.x, r.y);
+      S.panX += canvas.width / 2 - p.x; S.panY += canvas.height / 2 - p.y; render();
+    });
+    list.appendChild(div);
+  }
+}
+
+// ============ SETTINGS ============
+$('gridW').addEventListener('change', (e) => { S.gridW = Math.max(2, parseInt(e.target.value) || 14); render(); });
+$('gridH').addEventListener('change', (e) => { S.gridH = Math.max(2, parseInt(e.target.value) || 10); render(); });
+$('paramN').addEventListener('change', (e) => { S.paramN = parseFloat(e.target.value) || 3.0; });
+$('paramRef').addEventListener('change', (e) => { S.paramRef = parseInt(e.target.value) || -35; });
+
+$('floorplanFile').addEventListener('change', (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => { S.floorplan = img; $('opacityControl').style.display = 'flex'; render(); };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+$('fpOpacity').addEventListener('input', (e) => { S.fpOpacity = parseFloat(e.target.value); render(); });
+
+// ============ EXPORT / IMPORT ============
+$('exportBtn').onclick = () => {
+  const data = {
+    v: 2,
+    gridW: S.gridW, gridH: S.gridH,
+    paramN: S.paramN, paramRef: S.paramRef,
+    points: S.points, walls: S.walls,
+    colorMap: S.colorMap, nextColor: S.nextColor
+  };
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'wifi-scan-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+};
+
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').addEventListener('change', (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const d = JSON.parse(ev.target.result);
+      S.gridW = d.gridW || 14; S.gridH = d.gridH || 10;
+      S.paramN = d.paramN || 3.0; S.paramRef = d.paramRef || -35;
+      S.points = d.points || []; S.walls = d.walls || [];
+      S.colorMap = d.colorMap || {}; S.nextColor = d.nextColor || 0;
+      S.routers = [];
+      $('gridW').value = S.gridW; $('gridH').value = S.gridH;
+      $('paramN').value = S.paramN; $('paramRef').value = S.paramRef;
+      updatePointList(); render();
+    } catch (err) { alert('Ошибка чтения файла: ' + err.message); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+// ============ INIT ============
+resize();
+updateHint();
+</script>
+</body>
+</html>

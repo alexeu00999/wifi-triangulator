@@ -1,0 +1,16 @@
+# Compiled Swift binaries
+wifi-scan
+wifi-server
+*.o
+
+# Scan data
+*.csv
+*.json
+!package.json
+
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
